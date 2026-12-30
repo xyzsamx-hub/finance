@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Income vs Spending Wheel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Oswald:wght@500;600&family=Playfair+Display:wght@400;500&display=swap"
+    rel="stylesheet"
+  />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg-glow: #2a0a12;
+      --bg-base: #140408;
+      --text-primary: #f6ece8;
+      --text-secondary: #c8a8b0;
+      --accent-gold: #e6c27a;
+      --spent-color: #a63a50;
+      --over-color: #d9534f;
+      --track-bg: rgba(246, 236, 232, 0.08);
+      --input-bg: rgba(28, 7, 12, 0.65);
+      --input-border: rgba(246, 236, 232, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at 50% 40%, var(--bg-glow) 0%, var(--bg-base) 82%);
+      color: var(--text-primary);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    /* Blended seamlessly with the background */
+    .widget-wrap {
+      width: 100%;
+      max-width: 390px;
+      margin: 1rem;
+      padding: clamp(1.1rem, 4vw, 1.75rem);
+      background: transparent;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: clamp(1rem, 3.5vw, 1.35rem);
+    }
+
+    .widget-title {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: clamp(0.95rem, 3vw, 1.15rem);
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--text-primary);
+      text-align: center;
+    }
+
+    /* Donut Wheel Container */
+    .wheel-stage {
+      position: relative;
+      width: clamp(170px, 48vw, 220px);
+      height: clamp(170px, 48vw, 220px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .wheel-svg {
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+      overflow: visible;
+    }
+
+    .wheel-track {
+      fill: none;
+      stroke: var(--track-bg);
+      stroke-width: 18;
+    }
+
+    .wheel-left {
+      fill: none;
+      stroke: var(--accent-gold);
+      stroke-width: 18;
+      stroke-linecap: butt;
+      transition: stroke-dasharray 0.45s cubic-bezier(0.22, 1, 0.36, 1), stroke-dashoffset 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .wheel-spent {
+      fill: none;
+      stroke: var(--spent-color);
+      stroke-width: 18;
+      stroke-linecap: butt;
+      transition: stroke-dasharray 0.45s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.3s ease;
+    }
+
+    .wheel-spent.over-budget {
+      stroke: var(--over-color);
+    }
+
+    .wheel-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 1rem;
+      pointer-events: none;
+    }
+
+    .center-percent {
+      font-family: 'Oswald', sans-serif;
+      font-size: clamp(1.9rem, 7.5vw, 2.5rem);
+      font-weight: 600;
+      line-height: 1;
+      color: var(--text-primary);
+    }
+
+    .center-label {
+      margin-top: 0.25rem;
+      font-size: 0.68rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+
+    .center-amount {
+      margin-top: 0.15rem;
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--accent-gold);
+    }
+
+    .center-amount.over {
+      color: #f08080;
+    }
+
+    /* Legend Row */
+    .legend {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      gap: 0.75rem;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+      letter-spacing: 0.04em;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 9999px;
+      flex-shrink: 0;
+    }
+
+    .dot-spent {
+      background: var(--spent-color);
+    }
+
+    .dot-left {
+      background: var(--accent-gold);
+    }
+
+    .legend-value {
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+
+    /* Editable Inputs */
+    .inputs-row {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+    }
+
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+
+    .input-label {
+      font-size: 0.68rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      padding-left: 0.2rem;
+    }
+
+    .input-shell {
+      display: flex;
+      align-items: center;
+      background: var(--input-bg);
+      border: 1px solid var(--input-border);
+      border-radius: 12px;
+      padding: 0.48rem 0.65rem;
+      transition: border-color 0.2s ease;
+    }
+
+    .input-shell:focus-within {
+      border-color: var(--accent-gold);
+    }
+
+    .currency {
+      font-size: 0.85rem;
+      color: var(--accent-gold);
+      margin-right: 0.3rem;
+      font-weight: 500;
+    }
+
+    .num-input {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: var(--text-primary);
+      font-family: 'Inter', sans-serif;
+      font-size: 0.9rem;
+      font-weight: 500;
+      outline: none;
+      user-select: text;
+    }
+
+    /* Remove number spinners for a cleaner aesthetic */
+    .num-input::-webkit-outer-spin-button,
+    .num-input::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    .num-input[type='number'] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body>
+  <main class="widget-wrap" aria-label="Income vs Spending Wheel">
+    <h1 class="widget-title">Budget Wheel</h1>
+
+    <!-- SVG Donut Wheel -->
+    <div class="wheel-stage">
+      <svg class="wheel-svg" viewBox="0 0 200 200" role="img" aria-label="Spending vs leftover percentage wheel">
+        <circle class="wheel-track" cx="100" cy="100" r="78" />
+        <circle class="wheel-left" id="wheel-left" cx="100" cy="100" r="78" />
+        <circle class="wheel-spent" id="wheel-spent" cx="100" cy="100" r="78" />
+      </svg>
+
+      <div class="wheel-center">
+        <div class="center-percent" id="center-percent">0%</div>
+        <div class="center-label" id="center-label">Spent</div>
+        <div class="center-amount" id="center-amount">€0.00 left</div>
+      </div>
+    </div>
+
+    <!-- Legend -->
+    <div class="legend">
+      <div class="legend-item">
+        <span class="dot dot-spent"></span>
+        <span>Spent <strong class="legend-value" id="spent-pct">0%</strong></span>
+      </div>
+      <div class="legend-item">
+        <span class="dot dot-left"></span>
+        <span>Left <strong class="legend-value" id="left-pct">100%</strong></span>
+      </div>
+    </div>
+
+    <!-- Editable Income & Spending Fields -->
+    <div class="inputs-row">
+      <label class="input-group">
+        <span class="input-label">Income</span>
+        <span class="input-shell">
+          <span class="currency">€</span>
+          <input
+            class="num-input"
+            id="income-input"
+            type="number"
+            min="0"
+            step="0.01"
+            inputmode="decimal"
+            placeholder="0.00"
+            aria-label="Income in euros"
+          />
+        </span>
+      </label>
+
+      <label class="input-group">
+        <span class="input-label">Spending</span>
+        <span class="input-shell">
+          <span class="currency">€</span>
+          <input
+            class="num-input"
+            id="spending-input"
+            type="number"
+            min="0"
+            step="0.01"
+            inputmode="decimal"
+            placeholder="0.00"
+            aria-label="Spending in euros"
+          />
+        </span>
+      </label>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      const RADIUS = 78;
+      const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+      const STORAGE_KEY = 'budget_wheel_values_v1';
+
+      const wheelSpent = document.getElementById('wheel-spent');
+      const wheelLeft = document.getElementById('wheel-left');
+      const centerPercent = document.getElementById('center-percent');
+      const centerLabel = document.getElementById('center-label');
+      const centerAmount = document.getElementById('center-amount');
+      const spentPctEl = document.getElementById('spent-pct');
+      const leftPctEl = document.getElementById('left-pct');
+      const incomeInput = document.getElementById('income-input');
+      const spendingInput = document.getElementById('spending-input');
+
+      let income = 1000;
+      let spending = 350;
+
+      // Load saved numbers safely inside Notion iframes
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (typeof parsed.income === 'number' && parsed.income >= 0) income = parsed.income;
+          if (typeof parsed.spending === 'number' && parsed.spending >= 0) spending = parsed.spending;
+        }
+      } catch (err) {
+        // Ignore storage errors if blocked
+      }
+
+      incomeInput.value = income;
+      spendingInput.value = spending;
+
+      function save() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({ income, spending }));
+        } catch (err) {
+          // Ignore storage errors if blocked
+        }
+      }
+
+      function formatEuro(amount) {
+        return `€${Math.abs(amount).toFixed(2)}`;
+      }
+
+      function formatPct(value) {
+        const rounded = Math.round(value * 10) / 10;
+        return Number.isInteger(rounded) ? `${rounded}%` : `${rounded.toFixed(1)}%`;
+      }
+
+      function render() {
+        const leftover = income - spending;
+
+        let spentRatio = 0;
+        let leftRatio = 0;
+
+        if (income > 0) {
+          spentRatio = spending / income;
+          leftRatio = Math.max(0, 1 - spentRatio);
+        } else if (spending > 0) {
+          spentRatio = 1;
+          leftRatio = 0;
+        }
+
+        const clampedSpent = Math.min(1, Math.max(0, spentRatio));
+        const spentDash = clampedSpent * CIRCUMFERENCE;
+        const leftDash = leftRatio * CIRCUMFERENCE;
+
+        wheelSpent.style.strokeDasharray = `${spentDash} ${CIRCUMFERENCE}`;
+        wheelSpent.style.strokeDashoffset = '0';
+
+        wheelLeft.style.strokeDasharray = `${leftDash} ${CIRCUMFERENCE}`;
+        wheelLeft.style.strokeDashoffset = `${-spentDash}`;
+
+        const spentPct = income > 0 ? (spending / income) * 100 : (spending > 0 ? 100 : 0);
+        const leftPct = income > 0 ? Math.max(0, ((income - spending) / income) * 100) : 0;
+
+        spentPctEl.textContent = formatPct(spentPct);
+        leftPctEl.textContent = formatPct(leftPct);
+        centerPercent.textContent = formatPct(spentPct);
+
+        if (leftover < 0) {
+          wheelSpent.classList.add('over-budget');
+          centerAmount.classList.add('over');
+          centerLabel.textContent = 'Over budget';
+          centerAmount.textContent = `${formatEuro(leftover)} over`;
+        } else {
+          wheelSpent.classList.remove('over-budget');
+          centerAmount.classList.remove('over');
+          centerLabel.textContent = 'Spent';
+          centerAmount.textContent = `${formatEuro(leftover)} left`;
+        }
+      }
+
+      function handleInput() {
+        const incVal = parseFloat(incomeInput.value);
+        const spdVal = parseFloat(spendingInput.value);
+        income = !Number.isNaN(incVal) && incVal >= 0 ? incVal : 0;
+        spending = !Number.isNaN(spdVal) && spdVal >= 0 ? spdVal : 0;
+        save();
+        render();
+      }
+
+      incomeInput.addEventListener('input', handleInput);
+      spendingInput.addEventListener('input', handleInput);
+
+      render();
+    })();
+  </script>
+</body>
+</html>
